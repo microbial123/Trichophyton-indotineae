@@ -1,314 +1,243 @@
-# *Trichophyton indotineae*
-Deciphering the Genomic Landscape of *Trichophyton indotineae* in China and Establishing a Quantitative Model for Azole Resistance Prediction
 
-## Gene_Annotation_commands
+# *Trichophyton indotineae* Genomics Analysis Pipeline
 
+[![Bioinformatics](https://img.shields.io/badge/Bioinformatics-Genomics-orange)](https://github.com/topics/bioinformatics)
+[![Genome Analysis](https://img.shields.io/badge/Genome-Analysis-success)](https://github.com/topics/genome-analysis)
 
-```shell
-# Genome Annotation and Virulence Factor Analysis Pipeline for *Trichophyton indotineae*
-This markdown contains the complete genome annotation and virulence factor identification pipeline for T. indotineae isolates, including gene prediction, functional annotation, orthologous gene identification, and GO enrichment analysis.
+A comprehensive bioinformatics pipeline for genomic analysis of *Trichophyton indotineae*, including genome annotation, copy number variation (CNV) detection, and phylogenetic tree construction. This pipeline supports research on antifungal resistance mechanisms and epidemiological surveillance of dermatophytoses.
+
+## Overview
+
+This repository contains a complete set of tools and protocols for analyzing *Trichophyton indotineae* genomes, designed to support large-scale genomic studies of emerging antifungal-resistant dermatophytes. The pipeline integrates multiple bioinformatics software packages and custom Python scripts for genomic data processing, annotation, and visualization.
+
+## Pipeline Components
+
+### 1. Genome Annotation and Virulence Factor Analysis
+**File:** `Annotation_commands.md`
+
+Complete pipeline for structural and functional genome annotation, including:
+- Gene prediction using Funannotate
+- Virulence factor identification against PHI-base and DFVF databases
+- Orthologous gene clustering with OrthoFinder
+- Gene Ontology (GO) enrichment analysis using eggNOG-mapper
+
+**Key Features:**
+- Automated BLAST and DIAMOND searches against virulence databases
+- Protein-coding gene prediction with BUSCO validation
+- Comparative genomics across multiple isolates
+
+### 2. Copy Number Variation (CNV) Detection
+**File:** `CNV_genome_commands.md`
+
+CNVkit-based pipeline for detecting genomic copy number variations:
+- Whole-genome CNV analysis with BWA alignment
+- BAM file processing and duplicate marking
+- CNV calling with reference genome normalization
+- Depth calculation and log2 ratio transformation
+- Custom visualization with `scatter_simple.py`
+
+**Key Features:**
+- Optimized for *T. indotineae* reference genome (GCA_023065905.1)
+- Batch processing capabilities for multiple samples
+- Statistical filtering based on log2 ratios and coverage weights
+
+### 3. Phylogenetic Analysis
+**File:** `Phylogenetic-tree_commands.md`
+
+Phylogenetic tree construction from genome-wide SNP data:
+- Hybrid assembly support (Illumina + PacBio HiFi)
+- SNP calling with bcftools
+- Maximum-likelihood phylogeny with IQ-TREE2
+- Bootstrap and SH-aLRT support tests
+
+**Key Features:**
+- Scalable to large sample sets (50+ isolates)
+- Quality filtering for high-confidence SNPs
+- VCF to PHYLIP conversion with `vcf2phylip.py`
+
+### 4. Custom Visualization Tools
+**File:** `scatter_simple.py`
+
+Python script for generating publication-quality CNV scatter plots:
+- Whole-genome CNV visualization
+- Chromosome-aware plotting with custom highlighting
+- Support for CNR and SEG file formats
+- Publication-ready output (300 DPI PNG)
+
+**Usage:**
+```bash
+python scatter_simple.py sample.cnr -s sample.cns -o output.png
+```
 
 ## Requirements
-- Funannotate (v1.8.15+)
-- BLAST+ (ncbi-blast)
-- DIAMOND
-- OrthoFinder
-- eggNOG-mapper
-- SeqKit
-- Python 3 with pandas
 
-## Database Requirements
-- PHI-base (Pathogen-Host Interactions database)
+### Core Dependencies
+- **Python 3.10+** with pandas, matplotlib, argparse
+- **Conda** (recommended for bioinformatics tools)
+
+### Bioinformatics Tools
+- **Funannotate** (v1.8.15+): Genome annotation
+- **CNVkit**: Copy number variation detection
+- **OrthoFinder**: Orthologous gene identification
+- **IQ-TREE2**: Phylogenetic inference
+- **BLAST+ / DIAMOND**: Sequence similarity searches
+- **bcftools**: Variant calling
+- **samtools**: BAM file processing
+- **eggNOG-mapper**: Functional annotation
+
+### Reference Databases
+- PHI-base (Pathogen-Host Interactions)
 - DFVF (Database of Fungal Virulence Factors)
-- eggNOG database (for functional annotation)
-#
+- eggNOG database (for GO annotation)
+- BUSCO databases (for quality assessment)
 
+## Installation
 
-# PHI (Pathogen-Host Interactions) Database Annotation
-## Download latest PHI-base database
-wget https://raw.githubusercontent.com/PHI-base/data/master/releases/phi-base_current.fas
-wget https://raw.githubusercontent.com/PHI-base/data/master/releases/phi-base_current.csv
+### 1. Clone the repository
+```bash
+git clone https://github.com/yourusername/T-indotineae-genomics.git
+cd T-indotineae-genomics
+```
 
-## Create PHI-base BLAST database
-makeblastdb -in phi-base_current.fas -dbtype prot -out phidb
+### 2. Create conda environment
+```bash
+conda create -n t_indotineae python=3.10
+conda activate t_indotineae
+```
 
-## Run BLASTX against PHI database
-blastx -query genome_consensus.fa -db phidb -out blastx_results.txt -evalue 1e-5 -num_threads 8 -outfmt 6
+### 3. Install bioinformatics tools
+```bash
+# CNV analysis
+conda install -c bioconda -c conda-forge cnvkit bwa samtools
 
-## Run DIAMOND against PHI database (alternative method)
-diamond makedb --db phi_db.dmnd --in phi-base_current.fas
-diamond blastp \
-    -d phi_db.dmnd \
-    -q predicted_proteins.fa \
-    -o phi_blast_diamond.m8 \
-    --evalue 1e-5 \
-    --outfmt 6 \
-    --threads 10
+# Annotation
+conda install -c bioconda funannotate blast diamond
 
-## Run BLASTP against PHI database (with best hit only)
-blastp -query predicted_proteins.fa -db phidb \
-    -out phi_blastp.txt \
-    -evalue 1e-5 \
-    -outfmt 6 \
-    -num_threads 18 \
-    -max_target_seqs 1
+# Phylogenetics
+conda install -c bioconda iqtree vcftools bcftools orthofinder
+```
 
-## Filter BLAST results by percent identity (≥60%)
-awk '$3 >= 60' phi_blastp.txt > phi_blastp_filtered_60.txt
+### 4. Install Python dependencies
+```bash
+pip install pandas matplotlib
+```
 
-# DFVF (Database of Fungal Virulence Factors) Annotation
-## Download and prepare DFVF database
-## (Assumes DFVF database files are downloaded and formatted)
+## Quick Start
 
-## Run BLASTP against DFVF database
-blastp -query predicted_proteins.fa -db dfvf_db/dfvf_db \
-    -out dfvf_blastp.txt \
-    -evalue 1e-5 \
-    -outfmt 6 \
-    -num_threads 18 \
-    -max_target_seqs 1
-
-
-# Funannotate Genome Annotation Pipeline
-## Set Funannotate database environment variable
-echo 'export FUNANNOTATE_DB=/path/to/funannotate_db' >> ~/.bashrc
-source ~/.bashrc
-
-## Download Funannotate databases
+### 1. Genome Annotation
+```bash
+# Set up Funannotate databases
 funannotate setup -b ascomycota -d ./funannotate_db --force -w
 
-## Soft-mask repetitive regions
-funannotate mask -i genome.fa -o genome_softmasked.fa --cpus 20
-
-## Predict genes (for Trichophyton indotineae)
-funannotate predict -i genome_softmasked.fa \
-    --cpus 35 \
-    -o funannotate_out \
-    --species "Trichophyton indotineae" \
-    -d ./funannotate_db \
+# Run gene prediction
+funannotate predict -i genome.fa --cpus 35 -o funannotate_out \
+    --species "Trichophyton indotineae" -d ./funannotate_db \
     --busco_db ascomycota
-
-# OrthoFinder for Orthologous Gene Identification
-## Install OrthoFinder
-conda install -c bioconda orthofinder
-
-## Prepare protein files for all isolates
-cp isolate1_funannotate/predict_results/Trichophyton_indotineae.proteins.fa ./isolate1.proteins.fa
-cp isolate2_funannotate/predict_results/Trichophyton_indotineae.proteins.fa ./isolate2.proteins.fa
-cp isolate3_funannotate/predict_results/Trichophyton_indotineae.proteins.fa ./isolate3.proteins.fa
-cp reference_funannotate/predict_results/Trichophyton_indotineae.proteins.fa ./reference.proteins.fa
-
-## Run OrthoFinder
-orthofinder -f ./protein_dir -t 14 -a 14
-
-# GO Enrichment Analysis with eggNOG-mapper
-## Extract common gene IDs from OrthoFinder results
-## (Assumes common_gene_ids.txt is generated from OrthoFinder output)
-
-## Extract protein sequences for common genes
-seqkit grep -f common_gene_ids.txt Trichophyton_indotineae.proteins.fa -o common_genes.proteins.fa
-
-## Run eggNOG-mapper for functional annotation
-python /path/to/eggnog-mapper/emapper.py \
-    -i common_genes.proteins.fa \
-    -o eggNOG_output \
-    --cpu 14 \
-    --data_dir /path/to/eggnog_database
-
-## Extract GO terms from eggNOG output
-awk -F'\t' '{print $10}' eggNOG_output.emapper_plot.txt | tr ',' '\n' | grep "GO:" | sort > go_terms.txt
-
-## Count GO term frequency
-sort go_terms.txt | uniq -c | sort -nr | awk '{print $2 "\t" $1}' > go_frequency.txt
-
-## Remove NA rows for GO analysis
-grep -v "NA" go_frequency.txt > go_frequency_noNA.txt
-
-## Separate GO categories (BP, CC, MF) and select top 15 for plotting
 ```
 
-## CNV_genome_commands
-```shell
-###########################################################################
-CNVkit Analysis Pipeline for Trichophyton indotineae
-This repository contains the complete CNV analysis pipeline for T. indotineae isolates.
-
-Requirements
-CNVkit (conda installation recommended)
-Samtools
-BWA
-Python 3.10 with pandas
-############################################################################
-
-
-# Create conda environment
-conda create -n cnvkit_env python=3.10 pandas=1.5.3 cnvkit -c bioconda -c conda-forge
-conda activate cnvkit_env
-
+### 2. CNV Detection
+```bash
 # Index reference genome
-samtools faidx GCA_023065905.1_ASM2306590v1_genomic.fna
 bwa index GCA_023065905.1_ASM2306590v1_genomic.fna
+samtools faidx GCA_023065905.1_ASM2306590v1_genomic.fna
 
-# Generate whole genome BED file
-awk '{print $1"\t0\t"$2}' GCA_023065905.1_ASM2306590v1_genomic.fna.fai > whole_genome.bed
-
-# Generate accessible regions (exclude N regions)
-cnvkit.py access GCA_023065905.1_ASM2306590v1_genomic.fna -o ref_access.bed
-
-# BWA alignment
-bwa mem -t 20 GCA_023065905.1_ASM2306590v1_genomic.fna sample_R1.fq.gz sample_R2.fq.gz > sample.sam
-
-# SAM to BAM conversion
-samtools view -@ 20 -b -o sample.bam sample.sam
-
-# Sort by read name
-samtools sort -n -@ 8 -o sample_sort_n.bam sample.bam
-
-# Fix mate information
-samtools fixmate -m sample_sort_n.bam sample_fix.bam
-
-# Sort by coordinate
-samtools sort -@ 8 -o sample_sort.bam sample_fix.bam
-
-# Remove PCR duplicates
-samtools markdup -@ 8 -r -s sample_sort.bam sample_markdup.bam -f dupstats.txt
-
-# Index BAM file
-samtools index sample_markdup.bam
-
-# Batch run CNVkit (case + control)
-cnvkit.py batch sample1.bam sample2.bam sample3.bam \
-    --normal control.bam \
+# Run CNVkit batch analysis
+cnvkit.py batch *.bam --normal control.bam \
     --fasta GCA_023065905.1_ASM2306590v1_genomic.fna \
-    --access ref_access.bed \
-    --method wgs \
-    --drop-low-coverage \
-    --output-dir cnvkit_out \
-    --output-reference cnvkit_out/ref.cnn \
-    --processes 18 \
-    --diagram --scatter
-
-# Generate scatter plot 
-cnvkit.py scatter sample.cnr -s sample.cns -o sample-scatter.png
-
-# Generate diagram 
-cnvkit.py diagram sample.cnr -s sample.cns -o sample-diagram.pdf
-
-# Filter CNS file based on log2 ratio and weight
-awk '$5 > 1.5 || $5 < -0.8 && $6 > 0.8' sample.cns > sample_filtered.cns
-
-# Calculate depth for a specific region
-samtools depth -a -r "JAJVHL010000003.1:2100000-2140000" sample.bam > region.depth.txt
-
-# Calculate genome-wide average depth
-samtools depth -a sample.bam | awk '{sum+=$3} END {print "Average Depth =", sum/NR}'
-
-# Calculate average depth with 200bp sliding windows
-awk '{
-    window_start = int(($2-1)/200)*200
-    key = $1 "\t" window_start
-    sum[key] += $3
-    count[key]++
-} END {
-    for (key in sum) {
-        split(key, parts, "\t")
-        chr = parts[1]
-        start = parts[2]
-        mid = start + 100
-        avg_depth = sum[key] / count[key]
-        print chr "\t" mid "\t" avg_depth
-    }
-}' sample_depth.txt | sort -k1,1 -k2,2n > depth_avg200bp.txt
-
-# Calculate log2-transformed CNV values
-awk -v divisor=MEAN_DEPTH '{
-    ratio = $3 / divisor
-    log2 = sprintf("%.4f", log(ratio)/log(2))
-    print $1, $2, $3, ratio, log2
-}' OFS="\t" depth_avg200bp.txt > depth_log2.txt
+    --method wgs --output-dir cnvkit_out --processes 18
 ```
 
+### 3. Phylogenetic Analysis
+```bash
+# SNP calling
+bcftools mpileup -Ou -f reference.fna ./*.bam \
+    --threads 10 --min-MQ 10 --min-BQ 13 | \
+bcftools call -mv -Oz --threads 10 --ploidy 1 -o samples.vcf.gz
 
-## Phylogenetic-tree_commands
-```shell
-
-# Phylogenetic Analysis Pipeline for *Trichophyton indotineae*
-This markdown contains the complete phylogenetic analysis pipeline for *T. indotineae* isolates using genome-wide SNPs.
-
-## Requirements
-- bcftools
-- samtools
-- sambamba
-- vcftools
-- vcf2phylip.py
-- IQ-TREE2
-- fastplong (for PacBio HiFi data)
-- pbmm2 (for PacBio HiFi data alignment)
-#
-
-
-# Create and install required tools
-wget https://github.com/iqtree/iqtree2/releases/download/v2.3.0/iqtree-2.3.0-Linux.tar.gz
-tar -xvzf iqtree-2.3.0-Linux.tar.gz
-cd iqtree-2.3.0-Linux/bin
-export PATH=$PWD:$PATH
-
-wget https://raw.githubusercontent.com/edgardomortiz/vcf2phylip/master/vcf2phylip.py
-chmod +x vcf2phylip.py
-
-conda install -c bioconda vcftools
-conda install -c bioconda bcftools
-
-# Install sambamba from source (if pre-compiled binary fails)
-wget https://github.com/biod/sambamba/archive/refs/tags/v0.7.1.tar.gz
-tar -xvzf v0.7.1.tar.gz
-cd sambamba-0.7.1
-make
-cp bin/sambamba /path/to/bin/
-
-# Sort BAM by coordinate
-samtools sort -@ 14 sample.bam -o sample_sort.bam
-
-# Mark duplicates (without removal)
-sambamba markdup -t 4 sample_sort.bam sample_sort_markdup.bam
-
-# Quality control for PacBio HiFi data
-fastplong -i sample_hifi.fastq \
-    -o sample_hifi_clean.fastq \
-    -h report.html \
-    -j report.json \
-    -m 20 \
-    -l 500 \
-    -A \
-    -w 8
-
-# Generate minimap2 index for reference
-pbmm2 index reference.fa reference.mmi
-
-# Align PacBio HiFi reads to reference
-pbmm2 align reference.mmi sample_hifi_clean.fastq ref.bam \
-    --preset HIFI \
-    --sort \
-    --log-file pbmm2_align.log
-
-# SNP calling with bcftools (mixed Illumina + PacBio data)
-bcftools mpileup -Ou -f reference.fna ./all_bam/*.bam \
-    --threads 10 --min-MQ 10 --min-BQ 13 --ignore-RG | \
-    bcftools call -mv -Oz --threads 10 --ploidy 1 -o 57_samples.vcf.gz
-
-# Filter SNPs for expanded dataset
-vcftools --gzvcf 57_samples.vcf.gz \
-    --remove-indels \
-    --minQ 40 \
-    --minDP 5 \
-    --max-missing 0.8 \
-    --recode --stdout > 57_filtered_snp.vcf
-
-# Convert to PHYLIP and run IQ-TREE2
-python vcf2phylip.py -i 57_filtered_snp.vcf
-iqtree2 -s 57_filtered_snp.min4.phy -m TEST -bb 1000 -alrt 1000 -nt AUTO
+# Build phylogenetic tree
+python vcf2phylip.py -i filtered_snp.vcf
+iqtree2 -s filtered_snp.min4.phy -m TEST -bb 1000 -alrt 1000 -nt AUTO
 ```
 
+### 4. Visualization
+```bash
+# Generate CNV scatter plot
+python scatter_simple.py sample.cnr -s sample.cns -o cnv_plot.png
+```
 
-scatter_simple.py
+## Documentation
+
+Detailed protocol information available in markdown files:
+- **[Annotation Commands](Annotation_commands.md)** - Genome annotation and virulence factor analysis
+- **[CNV Analysis Commands](CNV_genome_commands.md)** - Copy number variation detection
+- **[Phylogenetic Analysis Commands](Phylogenetic-tree_commands.md)** - Phylogenetic tree construction
+
+## Reference Genome
+
+This pipeline is optimized for:
+- **Species:** *Trichophyton indotineae*
+- **Reference:** GCA_023065905.1_ASM2306590v1_genomic
+- **Taxonomy:** Ascomycota; Eurotiomycetes; Onygenales; Arthrodermataceae
+
+## Output Files
+
+### Annotation Outputs
+- `*.proteins.fa` - Predicted protein sequences
+- `phi_blastp_filtered_60.txt` - PHI-base virulence factors
+- `dfvf_blastp.txt` - DFVF annotations
+- `eggNOG_output.emapper.plot.txt` - GO term assignments
+
+### CNV Outputs
+- `*.cnr` - Copy number ratios (bin-level)
+- `*.cns` - Copy number segments
+- `*-scatter.png` - CNV visualization plots
+- `depth_log2.txt` - Log2-transformed depth values
+
+### Phylogenetics Outputs
+- `*.vcf.gz` - Filtered SNP calls
+- `*.phy` - PHYLIP alignment
+- `*.treefile` - Maximum-likelihood tree
+- `*.log` - IQ-TREE analysis logs
+
+## Computational Requirements
+
+### Minimum Requirements
+- **CPU:** 8 cores
+- **RAM:** 32 GB
+- **Storage:** 500 GB (for reference databases and intermediate files)
+
+### Recommended Configuration
+- **CPU:** 20+ cores
+- **RAM:** 128 GB
+- **Storage:** 2 TB SSD
+- **OS:** Linux (Ubuntu 20.04+ or CentOS 7+)
+
+## Citation
+
+If you use this pipeline in your research, please cite:
+
+> Deciphering the Genomic Landscape of Trichophyton indotineae in China and Establishing a Quantitative Model for Azole Resistance Prediction
+
+
+## Contributing
+
+Contributions are welcome! Please feel free to submit a Pull Request.
+
+## Contact
+
+For questions, issues, or suggestions:
+- Open an issue on GitHub
+- Contact: [21818106@zju.edu.cn]
+
+## Acknowledgments
+
+- Funannotate development team
+- CNVkit development team
+- IQ-TREE2 development team
+- PHI-base and DFVF database maintainers
+- eggNOG database consortium
+
+---
+
+**Note:** This pipeline is specifically designed for research on *Trichophyton indotineae* and related dermatophytes. For other fungal pathogens, parameter optimization may be required.
 
